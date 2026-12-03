@@ -5,11 +5,13 @@ import com.fundoo.notes.dto.request.UserRegisterRequestDto;
 import com.fundoo.notes.dto.response.LoginResponseDto;
 import com.fundoo.notes.dto.response.UserResponseDto;
 import com.fundoo.notes.entity.User;
+import com.fundoo.notes.event.UserRegistrationEvent;
 import com.fundoo.notes.exception.DuplicateEmailException;
 import com.fundoo.notes.exception.InvalidCredentialsException;
 import com.fundoo.notes.repository.UserRepository;
 import com.fundoo.notes.service.PasswordService;
 import com.fundoo.notes.service.TokenService;
+import com.fundoo.notes.service.UserRegistrationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -38,6 +40,9 @@ class UserServiceImplTest {
 
     @Mock
     private TokenService tokenService;
+
+    @Mock
+    private UserRegistrationEventPublisher registrationEventPublisher;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -70,6 +75,7 @@ class UserServiceImplTest {
 
         verify(passwordService).hashPassword("Password123");
         verify(userRepository).save(any(User.class));
+        verify(registrationEventPublisher).publishRegistrationEvent(any(UserRegistrationEvent.class));
     }
 
     @Test
@@ -89,6 +95,7 @@ class UserServiceImplTest {
 
         verify(passwordService, never()).hashPassword(anyString());
         verify(userRepository, never()).save(any(User.class));
+        verify(registrationEventPublisher, never()).publishRegistrationEvent(any(UserRegistrationEvent.class));
     }
 
     @Test
