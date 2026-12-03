@@ -4,6 +4,7 @@ import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,7 +24,9 @@ public class BatchJobController {
     private final JobLauncher jobLauncher;
     private final Job noteProcessingJob;
 
-    public BatchJobController(JobLauncher jobLauncher, Job noteProcessingJob) {
+    public BatchJobController(
+            JobLauncher jobLauncher,
+            @Qualifier("noteProcessingJob") Job noteProcessingJob) {
         this.jobLauncher = jobLauncher;
         this.noteProcessingJob = noteProcessingJob;
     }
