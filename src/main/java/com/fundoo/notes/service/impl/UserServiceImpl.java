@@ -5,11 +5,13 @@ import com.fundoo.notes.dto.request.UserRegisterRequestDto;
 import com.fundoo.notes.dto.response.LoginResponseDto;
 import com.fundoo.notes.dto.response.UserResponseDto;
 import com.fundoo.notes.entity.User;
+import com.fundoo.notes.event.UserRegistrationEvent;
 import com.fundoo.notes.exception.DuplicateEmailException;
 import com.fundoo.notes.exception.InvalidCredentialsException;
 import com.fundoo.notes.repository.UserRepository;
 import com.fundoo.notes.service.PasswordService;
 import com.fundoo.notes.service.TokenService;
+import com.fundoo.notes.service.UserRegistrationEventPublisher;
 import com.fundoo.notes.service.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +19,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Default implementation of {@link UserService} providing BCrypt password hashing,
- * domain exception signaling, JWT authentication, and structured logging.
+ * domain exception signaling, JWT authentication, and JMS registration event publishing.
  *
  * @author Deepanwitha
  */
@@ -29,14 +31,17 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final PasswordService passwordService;
     private final TokenService tokenService;
+    private final UserRegistrationEventPublisher registrationEventPublisher;
 
     public UserServiceImpl(
             UserRepository userRepository,
             PasswordService passwordService,
-            TokenService tokenService) {
+            TokenService tokenService,
+            UserRegistrationEventPublisher registrationEventPublisher) {
         this.userRepository = userRepository;
         this.passwordService = passwordService;
         this.tokenService = tokenService;
+        this.registrationEventPublisher = registrationEventPublisher;
     }
 
     @Override
@@ -55,6 +60,14 @@ public class UserServiceImpl implements UserService {
 
         User persistedUser = userRepository.save(newUser);
         LOGGER.info("User registered successfully with ID: {}", persistedUser.getId());
+
+        UserRegistrationEvent registrationEvent = new UserRegistrationEvent(
+                persistedUser.getId(),
+                persistedUser.getFirstName(),
+                persistedUser.getEmail()
+        );
+        registrationEventPublisher.publishRegistrationEvent(registrationEvent);
+        LOGGER.info("Published registration event for user ID: {}", persistedUser.getId());
 
         return new UserResponseDto(
                 persistedUser.getId(),
