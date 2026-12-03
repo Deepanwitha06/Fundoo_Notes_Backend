@@ -37,6 +37,21 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
     }
 
+    @ExceptionHandler(NoteNotFoundException.class)
+    public ResponseEntity<ApiErrorResponseDto> handleNoteNotFound(
+            NoteNotFoundException noteNotFoundException,
+            HttpServletRequest httpRequest) {
+
+        ApiErrorResponseDto errorResponse = buildErrorResponse(
+                HttpStatus.NOT_FOUND,
+                noteNotFoundException.getMessage(),
+                httpRequest.getRequestURI(),
+                null
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ApiErrorResponseDto> handleInvalidCredentials(
             InvalidCredentialsException invalidCredentialsException,

@@ -5,23 +5,29 @@ import com.fundoo.notes.dto.response.NoteResponseDto;
 import com.fundoo.notes.entity.Note;
 import com.fundoo.notes.entity.User;
 import com.fundoo.notes.exception.InvalidCredentialsException;
+import com.fundoo.notes.exception.NoteNotFoundException;
 import com.fundoo.notes.repository.NoteRepository;
 import com.fundoo.notes.repository.UserRepository;
 import com.fundoo.notes.service.NoteService;
 import com.fundoo.notes.service.TokenService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * Default implementation of {@link NoteService} authenticating requests via JWT
- * and persisting notes via {@link NoteRepository}.
+ * Default implementation of {@link NoteService} supporting note creation, retrieval,
+ * lifecycle flag toggling, ownership enforcement, and structured SLF4J logging.
  *
  * @author Deepanwitha
  */
 @Service
 public class NoteServiceImpl implements NoteService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(NoteServiceImpl.class);
 
     private final NoteRepository noteRepository;
     private final UserRepository userRepository;
@@ -39,6 +45,8 @@ public class NoteServiceImpl implements NoteService {
     @Override
     @Transactional
     public NoteResponseDto createNote(NoteRequestDto noteRequest, String authorizationHeader) {
+        LOGGER.info("Starting note creation workflow");
+
         User authenticatedUser = resolveAuthenticatedUser(authorizationHeader);
 
         Note newNote = new Note();
@@ -47,22 +55,86 @@ public class NoteServiceImpl implements NoteService {
         newNote.setUser(authenticatedUser);
 
         Note persistedNote = noteRepository.save(newNote);
+        LOGGER.info("Created note with ID {} for user ID {}", persistedNote.getId(), authenticatedUser.getId());
+
         return convertToNoteResponse(persistedNote);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<NoteResponseDto> fetchUserNotes(String authorizationHeader) {
-        User authenticatedUser = resolveAuthenticatedUser(authorizationHeader);
+        LOGGER.info("Fetching notes for authenticated user");
 
-        return noteRepository.findByUserId(authenticatedUser.getId())
-                .stream()
+        User authenticatedUser = resolveAuthenticatedUser(authorizationHeader);
+        List<Note> ownerNotes = noteRepository.findByUserId(authenticatedUser.getId());
+
+        LOGGER.debug("Retrieved {} notes for user ID {}", ownerNotes.size(), authenticatedUser.getId());
+
+        return ownerNotes.stream()
                 .map(this::convertToNoteResponse)
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public NoteResponseDto toggleNotePinStatus(Long noteId, String authorizationHeader) {
+        return updateNoteLifecycleState(noteId, authorizationHeader, "pin",
+                note -> note.setPinned(!note.isPinned()));
+    }
+
+    @Override
+    @Transactional
+    public NoteResponseDto toggleNoteArchiveStatus(Long noteId, String authorizationHeader) {
+        return updateNoteLifecycleState(noteId, authorizationHeader, "archive",
+                note -> note.setArchived(!note.isArchived()));
+    }
+
+    @Override
+    @Transactional
+    public NoteResponseDto toggleNoteTrashStatus(Long noteId, String authorizationHeader) {
+        return updateNoteLifecycleState(noteId, authorizationHeader, "trash",
+                note -> note.setTrashed(!note.isTrashed()));
+    }
+
+    private NoteResponseDto updateNoteLifecycleState(
+            Long noteId,
+            String authorizationHeader,
+            String stateOperation,
+            Consumer<Note> stateUpdater) {
+
+        LOGGER.info("Requested '{}' state toggle for note ID {}", stateOperation, noteId);
+
+        Note ownedNote = findOwnedNote(noteId, authorizationHeader);
+        stateUpdater.accept(ownedNote);
+
+        Note persistedNote = noteRepository.save(ownedNote);
+        LOGGER.info("Completed '{}' state toggle for note ID {}", stateOperation, noteId);
+
+        return convertToNoteResponse(persistedNote);
+    }
+
+    private Note findOwnedNote(Long noteId, String authorizationHeader) {
+        User authenticatedUser = resolveAuthenticatedUser(authorizationHeader);
+
+        Note targetNote = noteRepository.findById(noteId)
+                .orElseThrow(() -> {
+                    LOGGER.warn("Note not found for ID {}", noteId);
+                    return new NoteNotFoundException("Note not found");
+                });
+
+        // Return the same not-found error to avoid leaking whether a note ID exists for another user.
+        if (!targetNote.getUser().getId().equals(authenticatedUser.getId())) {
+            LOGGER.warn("Unauthorized access attempt on note ID {} by user ID {}",
+                    noteId, authenticatedUser.getId());
+            throw new NoteNotFoundException("Note not found");
+        }
+
+        return targetNote;
+    }
+
     private User resolveAuthenticatedUser(String authorizationHeader) {
         if (authorizationHeader == null || authorizationHeader.isBlank()) {
+            LOGGER.warn("Missing authorization header");
             throw new InvalidCredentialsException("Authorization token is required");
         }
 
@@ -71,13 +143,17 @@ public class NoteServiceImpl implements NoteService {
                 : authorizationHeader.trim();
 
         if (!tokenService.validateToken(jwtToken)) {
+            LOGGER.warn("Rejected invalid or expired JWT token");
             throw new InvalidCredentialsException("Invalid or expired token");
         }
 
         String userEmail = tokenService.extractUserEmail(jwtToken);
 
-        return userRepository.findByEmail(userEmail)
+        User authenticatedUser = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new InvalidCredentialsException("User associated with token not found"));
+
+        LOGGER.debug("Authenticated request for user ID {}", authenticatedUser.getId());
+        return authenticatedUser;
     }
 
     private NoteResponseDto convertToNoteResponse(Note note) {
