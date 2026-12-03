@@ -12,6 +12,8 @@ import com.fundoo.notes.service.NoteService;
 import com.fundoo.notes.service.TokenService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +22,7 @@ import java.util.function.Consumer;
 
 /**
  * Default implementation of {@link NoteService} supporting note creation, retrieval,
- * lifecycle flag toggling, ownership enforcement, and structured SLF4J logging.
+ * lifecycle flag toggling, ownership enforcement, Spring Cache integration, and logging.
  *
  * @author Deepanwitha
  */
@@ -44,6 +46,7 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "notes", allEntries = true)
     public NoteResponseDto createNote(NoteRequestDto noteRequest, String authorizationHeader) {
         LOGGER.info("Starting note creation workflow");
 
@@ -62,6 +65,7 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "notes", key = "#root.target.resolveUserIdFromToken(#p0)")
     public List<NoteResponseDto> fetchUserNotes(String authorizationHeader) {
         LOGGER.info("Fetching notes for authenticated user");
 
@@ -77,6 +81,7 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "notes", allEntries = true)
     public NoteResponseDto toggleNotePinStatus(Long noteId, String authorizationHeader) {
         return updateNoteLifecycleState(noteId, authorizationHeader, "pin",
                 note -> note.setPinned(!note.isPinned()));
@@ -84,6 +89,7 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "notes", allEntries = true)
     public NoteResponseDto toggleNoteArchiveStatus(Long noteId, String authorizationHeader) {
         return updateNoteLifecycleState(noteId, authorizationHeader, "archive",
                 note -> note.setArchived(!note.isArchived()));
@@ -91,9 +97,21 @@ public class NoteServiceImpl implements NoteService {
 
     @Override
     @Transactional
+    @CacheEvict(value = "notes", allEntries = true)
     public NoteResponseDto toggleNoteTrashStatus(Long noteId, String authorizationHeader) {
         return updateNoteLifecycleState(noteId, authorizationHeader, "trash",
                 note -> note.setTrashed(!note.isTrashed()));
+    }
+
+    /**
+     * Resolves the authenticated user's database ID from the supplied authorization header
+     * for SpEL cache-key computation.
+     *
+     * @param authorizationHeader raw or {@code Bearer}-prefixed JWT token
+     * @return authenticated user ID
+     */
+    public Long resolveUserIdFromToken(String authorizationHeader) {
+        return resolveAuthenticatedUser(authorizationHeader).getId();
     }
 
     private NoteResponseDto updateNoteLifecycleState(
