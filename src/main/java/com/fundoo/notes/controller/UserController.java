@@ -1,6 +1,8 @@
 package com.fundoo.notes.controller;
 
+import com.fundoo.notes.dto.request.LoginRequestDto;
 import com.fundoo.notes.dto.request.UserRegisterRequestDto;
+import com.fundoo.notes.dto.response.LoginResponseDto;
 import com.fundoo.notes.dto.response.UserResponseDto;
 import com.fundoo.notes.service.UserService;
 import jakarta.validation.Valid;
@@ -12,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller exposing user account registration endpoints under {@code /api/users}.
+ * REST controller exposing user registration and authentication endpoints under {@code /api/users}.
  *
  * @author Deepanwitha
  */
@@ -31,5 +33,12 @@ public class UserController {
             @Valid @RequestBody UserRegisterRequestDto registrationRequest) {
         UserResponseDto registeredUser = userService.registerUser(registrationRequest);
         return ResponseEntity.status(HttpStatus.CREATED).body(registeredUser);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponseDto> authenticateUser(
+            @Valid @RequestBody LoginRequestDto loginRequest) {
+        LoginResponseDto loginResponse = userService.authenticateUser(loginRequest);
+        return ResponseEntity.ok(loginResponse);
     }
 }

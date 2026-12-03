@@ -18,7 +18,8 @@ import org.springframework.test.context.TestPropertySource;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "app.jwt.secret=VEVTVF9KVVNUX0ZPUl9VTklUX1RFU1RTX09OTFlfMzJC"
 })
 class FundooNotesApplicationTests {
 

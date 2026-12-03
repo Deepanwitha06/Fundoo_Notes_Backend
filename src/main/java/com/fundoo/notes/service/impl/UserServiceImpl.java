@@ -1,14 +1,19 @@
 package com.fundoo.notes.service.impl;
 
+import com.fundoo.notes.dto.request.LoginRequestDto;
 import com.fundoo.notes.dto.request.UserRegisterRequestDto;
+import com.fundoo.notes.dto.response.LoginResponseDto;
 import com.fundoo.notes.dto.response.UserResponseDto;
 import com.fundoo.notes.entity.User;
 import com.fundoo.notes.repository.UserRepository;
+import com.fundoo.notes.service.PasswordService;
+import com.fundoo.notes.service.TokenService;
 import com.fundoo.notes.service.UserService;
 import org.springframework.stereotype.Service;
 
 /**
- * Default implementation of {@link UserService} handling user registration.
+ * Default implementation of {@link UserService} providing BCrypt password hashing
+ * and JWT-based authentication.
  *
  * @author Deepanwitha
  */
@@ -16,9 +21,16 @@ import org.springframework.stereotype.Service;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final PasswordService passwordService;
+    private final TokenService tokenService;
 
-    public UserServiceImpl(UserRepository userRepository) {
+    public UserServiceImpl(
+            UserRepository userRepository,
+            PasswordService passwordService,
+            TokenService tokenService) {
         this.userRepository = userRepository;
+        this.passwordService = passwordService;
+        this.tokenService = tokenService;
     }
 
     @Override
@@ -30,7 +42,7 @@ public class UserServiceImpl implements UserService {
         User newUser = new User();
         newUser.setFirstName(registrationRequest.getFirstName());
         newUser.setEmail(registrationRequest.getEmail());
-        newUser.setPassword(registrationRequest.getPassword());
+        newUser.setPassword(passwordService.hashPassword(registrationRequest.getPassword()));
 
         User persistedUser = userRepository.save(newUser);
 
@@ -39,5 +51,23 @@ public class UserServiceImpl implements UserService {
                 persistedUser.getFirstName(),
                 persistedUser.getEmail()
         );
+    }
+
+    @Override
+    public LoginResponseDto authenticateUser(LoginRequestDto loginRequest) {
+        User existingUser = userRepository.findByEmail(loginRequest.getEmail())
+                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+
+        boolean isPasswordValid = passwordService.verifyPassword(
+                loginRequest.getPassword(),
+                existingUser.getPassword()
+        );
+
+        if (!isPasswordValid) {
+            throw new IllegalArgumentException("Invalid email or password");
+        }
+
+        String accessToken = tokenService.issueToken(existingUser.getEmail());
+        return new LoginResponseDto(accessToken, "Login successful");
     }
 }

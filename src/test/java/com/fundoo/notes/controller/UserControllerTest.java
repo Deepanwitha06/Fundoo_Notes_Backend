@@ -1,6 +1,8 @@
 package com.fundoo.notes.controller;
 
+import com.fundoo.notes.dto.request.LoginRequestDto;
 import com.fundoo.notes.dto.request.UserRegisterRequestDto;
+import com.fundoo.notes.dto.response.LoginResponseDto;
 import com.fundoo.notes.dto.response.UserResponseDto;
 import com.fundoo.notes.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -15,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests for {@link UserController}.
+ * Unit tests for {@link UserController} covering registration and login endpoints.
  *
  * @author Deepanwitha
  */
@@ -42,5 +44,21 @@ class UserControllerTest {
         assertEquals(HttpStatus.CREATED, responseEntity.getStatusCode());
         assertNotNull(responseEntity.getBody());
         assertEquals(1L, responseEntity.getBody().getId());
+    }
+
+    @Test
+    void shouldReturnOkWhenLoginSucceeds() {
+        LoginRequestDto loginRequest = new LoginRequestDto();
+        LoginResponseDto expectedResponse =
+                new LoginResponseDto("sample.jwt.token", "Login successful");
+
+        when(userService.authenticateUser(loginRequest)).thenReturn(expectedResponse);
+
+        ResponseEntity<LoginResponseDto> responseEntity =
+                userController.authenticateUser(loginRequest);
+
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertNotNull(responseEntity.getBody());
+        assertEquals("sample.jwt.token", responseEntity.getBody().getToken());
     }
 }
