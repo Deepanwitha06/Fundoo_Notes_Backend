@@ -5,6 +5,8 @@ import com.fundoo.notes.dto.request.UserRegisterRequestDto;
 import com.fundoo.notes.dto.response.LoginResponseDto;
 import com.fundoo.notes.dto.response.UserResponseDto;
 import com.fundoo.notes.entity.User;
+import com.fundoo.notes.exception.DuplicateEmailException;
+import com.fundoo.notes.exception.InvalidCredentialsException;
 import com.fundoo.notes.repository.UserRepository;
 import com.fundoo.notes.service.PasswordService;
 import com.fundoo.notes.service.TokenService;
@@ -81,7 +83,7 @@ class UserServiceImplTest {
                 .thenReturn(Optional.of(new User()));
 
         assertThrows(
-                IllegalArgumentException.class,
+                DuplicateEmailException.class,
                 () -> userService.registerUser(registrationRequest)
         );
 
@@ -127,7 +129,7 @@ class UserServiceImplTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidCredentialsException.class,
                 () -> userService.authenticateUser(loginRequest)
         );
 
@@ -151,7 +153,7 @@ class UserServiceImplTest {
                 .thenReturn(false);
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidCredentialsException.class,
                 () -> userService.authenticateUser(loginRequest)
         );
 

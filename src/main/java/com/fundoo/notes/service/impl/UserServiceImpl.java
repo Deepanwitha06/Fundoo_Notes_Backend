@@ -5,6 +5,8 @@ import com.fundoo.notes.dto.request.UserRegisterRequestDto;
 import com.fundoo.notes.dto.response.LoginResponseDto;
 import com.fundoo.notes.dto.response.UserResponseDto;
 import com.fundoo.notes.entity.User;
+import com.fundoo.notes.exception.DuplicateEmailException;
+import com.fundoo.notes.exception.InvalidCredentialsException;
 import com.fundoo.notes.repository.UserRepository;
 import com.fundoo.notes.service.PasswordService;
 import com.fundoo.notes.service.TokenService;
@@ -12,8 +14,8 @@ import com.fundoo.notes.service.UserService;
 import org.springframework.stereotype.Service;
 
 /**
- * Default implementation of {@link UserService} providing BCrypt password hashing
- * and JWT-based authentication.
+ * Default implementation of {@link UserService} providing BCrypt password hashing,
+ * domain exception signaling, and JWT-based authentication.
  *
  * @author Deepanwitha
  */
@@ -36,7 +38,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserResponseDto registerUser(UserRegisterRequestDto registrationRequest) {
         if (userRepository.findByEmail(registrationRequest.getEmail()).isPresent()) {
-            throw new IllegalArgumentException("Email already registered");
+            throw new DuplicateEmailException("Email is already registered");
         }
 
         User newUser = new User();
@@ -56,7 +58,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public LoginResponseDto authenticateUser(LoginRequestDto loginRequest) {
         User existingUser = userRepository.findByEmail(loginRequest.getEmail())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
         boolean isPasswordValid = passwordService.verifyPassword(
                 loginRequest.getPassword(),
@@ -64,7 +66,7 @@ public class UserServiceImpl implements UserService {
         );
 
         if (!isPasswordValid) {
-            throw new IllegalArgumentException("Invalid email or password");
+            throw new InvalidCredentialsException("Invalid email or password");
         }
 
         String accessToken = tokenService.issueToken(existingUser.getEmail());
