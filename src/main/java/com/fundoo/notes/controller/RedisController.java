@@ -1,5 +1,6 @@
 package com.fundoo.notes.controller;
 
+import com.fundoo.notes.service.EmailService;
 import com.fundoo.notes.service.OtpService;
 import com.fundoo.notes.service.RedisService;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,8 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * REST controller exposing Redis key-value and OTP verification endpoints under {@code /api/redis}.
+ * REST controller exposing Redis key-value and email-backed OTP verification endpoints
+ * under {@code /api/redis}.
  *
  * @author Deepanwitha
  */
@@ -25,10 +27,15 @@ public class RedisController {
 
     private final RedisService redisService;
     private final OtpService otpService;
+    private final EmailService emailService;
 
-    public RedisController(RedisService redisService, OtpService otpService) {
+    public RedisController(
+            RedisService redisService,
+            OtpService otpService,
+            EmailService emailService) {
         this.redisService = redisService;
         this.otpService = otpService;
+        this.emailService = emailService;
     }
 
     @PostMapping("/save")
@@ -58,10 +65,11 @@ public class RedisController {
     @PostMapping("/otp/generate")
     public ResponseEntity<Map<String, String>> requestOtp(@RequestParam("email") String recipientEmail) {
         String generatedOtp = otpService.generateAndStoreOtp(recipientEmail);
+        emailService.dispatchOtpEmail(recipientEmail, generatedOtp);
+
         return ResponseEntity.ok(Map.of(
-                "message", "OTP generated successfully",
-                "email", recipientEmail,
-                "otp", generatedOtp
+                "message", "OTP sent successfully to registered email",
+                "email", recipientEmail
         ));
     }
 

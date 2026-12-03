@@ -69,12 +69,14 @@ public class RabbitMQConfig {
     @Bean
     public SimpleRabbitListenerContainerFactory rabbitListenerContainerFactory(
             ConnectionFactory connectionFactory,
-            MessageConverter messageConverter) {
+            MessageConverter messageConverter,
+            @Value("${spring.rabbitmq.listener.simple.auto-startup:true}") boolean autoStartup) {
 
         SimpleRabbitListenerContainerFactory listenerContainerFactory =
                 new SimpleRabbitListenerContainerFactory();
         listenerContainerFactory.setConnectionFactory(connectionFactory);
         listenerContainerFactory.setMessageConverter(messageConverter);
+        listenerContainerFactory.setAutoStartup(autoStartup);
         return listenerContainerFactory;
     }
 }
