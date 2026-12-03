@@ -5,6 +5,7 @@ import com.fundoo.notes.dto.response.NoteResponseDto;
 import com.fundoo.notes.entity.Note;
 import com.fundoo.notes.entity.User;
 import com.fundoo.notes.exception.InvalidCredentialsException;
+import com.fundoo.notes.exception.NoteNotFoundException;
 import com.fundoo.notes.repository.NoteRepository;
 import com.fundoo.notes.repository.UserRepository;
 import com.fundoo.notes.service.TokenService;
@@ -22,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests for {@link NoteServiceImpl} covering note creation and retrieval.
+ * Unit tests for {@link NoteServiceImpl} covering creation, listing,
+ * pin/archive/trash state toggling, and ownership checks.
  *
  * @author Deepanwitha
  */
@@ -175,5 +177,151 @@ class NoteServiceImplTest {
 
         assertNotNull(userNotes);
         assertTrue(userNotes.isEmpty());
+    }
+
+    private Note prepareNoteForStateTest(Long noteId) {
+        String accessToken = "sample.jwt.token";
+
+        User ownerUser = new User();
+        ownerUser.setId(1L);
+        ownerUser.setEmail("deepanwitha@example.com");
+
+        Note candidateNote = new Note();
+        candidateNote.setId(noteId);
+        candidateNote.setTitle("Testing Note");
+        candidateNote.setDescription("Testing note state changes");
+        candidateNote.setUser(ownerUser);
+
+        when(tokenService.validateToken(accessToken)).thenReturn(true);
+        when(tokenService.extractUserEmail(accessToken)).thenReturn("deepanwitha@example.com");
+        when(userRepository.findByEmail("deepanwitha@example.com")).thenReturn(Optional.of(ownerUser));
+        when(noteRepository.findById(noteId)).thenReturn(Optional.of(candidateNote));
+        when(noteRepository.save(any(Note.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        return candidateNote;
+    }
+
+    @Test
+    void shouldPinNoteSuccessfully() {
+        Note candidateNote = prepareNoteForStateTest(10L);
+
+        NoteResponseDto updatedNote = noteService.toggleNotePinStatus(10L, "sample.jwt.token");
+
+        assertTrue(updatedNote.isPinned());
+        verify(noteRepository).save(candidateNote);
+    }
+
+    @Test
+    void shouldUnpinNoteSuccessfully() {
+        Note candidateNote = prepareNoteForStateTest(10L);
+        candidateNote.setPinned(true);
+
+        NoteResponseDto updatedNote = noteService.toggleNotePinStatus(10L, "sample.jwt.token");
+
+        assertFalse(updatedNote.isPinned());
+        verify(noteRepository).save(candidateNote);
+    }
+
+    @Test
+    void shouldArchiveNoteSuccessfully() {
+        Note candidateNote = prepareNoteForStateTest(10L);
+
+        NoteResponseDto updatedNote = noteService.toggleNoteArchiveStatus(10L, "sample.jwt.token");
+
+        assertTrue(updatedNote.isArchived());
+        verify(noteRepository).save(candidateNote);
+    }
+
+    @Test
+    void shouldUnarchiveNoteSuccessfully() {
+        Note candidateNote = prepareNoteForStateTest(10L);
+        candidateNote.setArchived(true);
+
+        NoteResponseDto updatedNote = noteService.toggleNoteArchiveStatus(10L, "sample.jwt.token");
+
+        assertFalse(updatedNote.isArchived());
+        verify(noteRepository).save(candidateNote);
+    }
+
+    @Test
+    void shouldTrashNoteSuccessfully() {
+        Note candidateNote = prepareNoteForStateTest(10L);
+
+        NoteResponseDto updatedNote = noteService.toggleNoteTrashStatus(10L, "sample.jwt.token");
+
+        assertTrue(updatedNote.isTrashed());
+        verify(noteRepository).save(candidateNote);
+    }
+
+    @Test
+    void shouldRestoreNoteSuccessfully() {
+        Note candidateNote = prepareNoteForStateTest(10L);
+        candidateNote.setTrashed(true);
+
+        NoteResponseDto updatedNote = noteService.toggleNoteTrashStatus(10L, "sample.jwt.token");
+
+        assertFalse(updatedNote.isTrashed());
+        verify(noteRepository).save(candidateNote);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenNoteDoesNotExist() {
+        User ownerUser = new User();
+        ownerUser.setId(1L);
+        ownerUser.setEmail("deepanwitha@example.com");
+
+        when(tokenService.validateToken("sample.jwt.token")).thenReturn(true);
+        when(tokenService.extractUserEmail("sample.jwt.token")).thenReturn("deepanwitha@example.com");
+        when(userRepository.findByEmail("deepanwitha@example.com")).thenReturn(Optional.of(ownerUser));
+        when(noteRepository.findById(100L)).thenReturn(Optional.empty());
+
+        assertThrows(
+                NoteNotFoundException.class,
+                () -> noteService.toggleNotePinStatus(100L, "sample.jwt.token")
+        );
+
+        verify(noteRepository, never()).save(any(Note.class));
+    }
+
+    @Test
+    void shouldRejectModificationOfAnotherUsersNote() {
+        User authenticatedUser = new User();
+        authenticatedUser.setId(1L);
+        authenticatedUser.setEmail("deepanwitha@example.com");
+
+        User otherUser = new User();
+        otherUser.setId(2L);
+        otherUser.setEmail("other@example.com");
+
+        Note otherUsersNote = new Note();
+        otherUsersNote.setId(10L);
+        otherUsersNote.setTitle("Private Note");
+        otherUsersNote.setUser(otherUser);
+
+        when(tokenService.validateToken("sample.jwt.token")).thenReturn(true);
+        when(tokenService.extractUserEmail("sample.jwt.token")).thenReturn("deepanwitha@example.com");
+        when(userRepository.findByEmail("deepanwitha@example.com")).thenReturn(Optional.of(authenticatedUser));
+        when(noteRepository.findById(10L)).thenReturn(Optional.of(otherUsersNote));
+
+        assertThrows(
+                NoteNotFoundException.class,
+                () -> noteService.toggleNotePinStatus(10L, "sample.jwt.token")
+        );
+
+        verify(noteRepository, never()).save(any(Note.class));
+    }
+
+    @Test
+    void shouldRejectNoteModificationWithInvalidToken() {
+        when(tokenService.validateToken("invalid.jwt")).thenReturn(false);
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> noteService.toggleNotePinStatus(10L, "invalid.jwt")
+        );
+
+        verify(noteRepository, never()).findById(anyLong());
+        verify(noteRepository, never()).save(any(Note.class));
     }
 }

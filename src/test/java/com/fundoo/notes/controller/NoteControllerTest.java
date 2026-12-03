@@ -17,7 +17,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests for {@link NoteController}.
+ * Unit tests for {@link NoteController} covering creation, listing,
+ * and lifecycle state toggling endpoints.
  *
  * @author Deepanwitha
  */
@@ -75,5 +76,47 @@ class NoteControllerTest {
         assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
         assertNotNull(responseEntity.getBody());
         assertTrue(responseEntity.getBody().isEmpty());
+    }
+
+    @Test
+    void shouldReturnOkWhenNoteIsPinned() {
+        NoteResponseDto expectedResponse = mock(NoteResponseDto.class);
+        when(noteService.toggleNotePinStatus(10L, "Bearer sample.jwt.token"))
+                .thenReturn(expectedResponse);
+
+        ResponseEntity<NoteResponseDto> responseEntity =
+                noteController.togglePinStatus(10L, "Bearer sample.jwt.token");
+
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertSame(expectedResponse, responseEntity.getBody());
+        verify(noteService).toggleNotePinStatus(10L, "Bearer sample.jwt.token");
+    }
+
+    @Test
+    void shouldReturnOkWhenNoteIsArchived() {
+        NoteResponseDto expectedResponse = mock(NoteResponseDto.class);
+        when(noteService.toggleNoteArchiveStatus(10L, "Bearer sample.jwt.token"))
+                .thenReturn(expectedResponse);
+
+        ResponseEntity<NoteResponseDto> responseEntity =
+                noteController.toggleArchiveStatus(10L, "Bearer sample.jwt.token");
+
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertSame(expectedResponse, responseEntity.getBody());
+        verify(noteService).toggleNoteArchiveStatus(10L, "Bearer sample.jwt.token");
+    }
+
+    @Test
+    void shouldReturnOkWhenNoteIsMovedToTrash() {
+        NoteResponseDto expectedResponse = mock(NoteResponseDto.class);
+        when(noteService.toggleNoteTrashStatus(10L, "Bearer sample.jwt.token"))
+                .thenReturn(expectedResponse);
+
+        ResponseEntity<NoteResponseDto> responseEntity =
+                noteController.toggleTrashStatus(10L, "Bearer sample.jwt.token");
+
+        assertEquals(HttpStatus.OK, responseEntity.getStatusCode());
+        assertSame(expectedResponse, responseEntity.getBody());
+        verify(noteService).toggleNoteTrashStatus(10L, "Bearer sample.jwt.token");
     }
 }
