@@ -27,7 +27,8 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "app.jwt.secret=VEVTVF9KVVNUX0ZPUl9VTklUX1RFU1RTX09OTFlfMzJC",
-        "spring.jms.listener.auto-startup=false"
+        "spring.jms.listener.auto-startup=false",
+        "spring.rabbitmq.listener.simple.auto-startup=false"
 })
 class UserRepositoryTest {
 
