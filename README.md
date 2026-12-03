@@ -556,6 +556,3 @@ No fabricated screenshots are included. All runtime behavior was verified direct
 **Author & Maintainer:** **Deepanwitha**  
 **Repository:** [https://github.com/Deepanwitha06/Fundoo_Notes_Backend](https://github.com/Deepanwitha06/Fundoo_Notes_Backend)
 
-### Original Source Attribution
-
-This project was migrated, refactored, documented, and enhanced from the original BridgeLabz Fundoo Notes Backend project authored by **Asher Mustafa** ([`AsherMustafa7/Bridgelabz_Fundoo_Notes_Backends`](https://github.com/AsherMustafa7/Bridgelabz_Fundoo_Notes_Backends)). See [`MIGRATION_NOTES.md`](https://github.com/Deepanwitha06/Fundoo_Notes_Backend/blob/develop/MIGRATION_NOTES.md) on the `develop` branch for a complete breakdown of inherited components versus Deepanwitha's refactorings, bug fixes, privacy sanitization, and documentation updates.
